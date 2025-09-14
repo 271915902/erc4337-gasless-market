@@ -1,0 +1,2 @@
+# 运行 lint-staged 进行预提交检查
+npx lint-staged

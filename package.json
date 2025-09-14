@@ -1,12 +1,33 @@
 {
   "name": "erc4337-gasless-market",
   "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "contracts",
+    "app"
+  ],
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm -ws run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "npm -ws run lint || echo 'no lint script in some workspaces'",
+    "prepare": "husky"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": ""
+  "description": "",
+  "lint-staged": {
+    "*.{js,ts,jsx,tsx,json,md,sol}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.1.6",
+    "prettier": "^3.6.2"
+  }
 }
