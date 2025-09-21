@@ -6,12 +6,13 @@ import { network } from 'hardhat';
 describe('Marketplace (Day 4)', async function () {
   const { viem } = await network.connect();
   const publicClient = await viem.getPublicClient();
-  const [seller, buyer, other] = await viem.getWalletClients();
+  const [seller, buyer, other, platformFeeRecipient] = await viem.getWalletClients();
   const sellerAddr = seller.account!.address as `0x${string}`;
   const buyerAddr = buyer.account!.address as `0x${string}`;
+  const platformAddr = platformFeeRecipient.account!.address as `0x${string}`;
 
   it('should list and buy ERC721 successfully', async function () {
-    const market = await viem.deployContract('Marketplace');
+    const market = await viem.deployContract('Marketplace', [platformAddr]);
     const erc721 = await viem.deployContract('TestERC721');
 
     // mint to seller
@@ -42,7 +43,7 @@ describe('Marketplace (Day 4)', async function () {
   });
 
   it('should support partial buy for ERC1155 and close when sold out', async function () {
-    const market = await viem.deployContract('Marketplace');
+    const market = await viem.deployContract('Marketplace', [platformAddr]);
     const erc1155 = await viem.deployContract('TestERC1155');
 
     await erc1155.write.mint([sellerAddr, 501n, 5n], { account: seller.account });
@@ -74,7 +75,7 @@ describe('Marketplace (Day 4)', async function () {
   });
 
   it('should allow seller to cancel listing and get NFT back (ERC721)', async function () {
-    const market = await viem.deployContract('Marketplace');
+    const market = await viem.deployContract('Marketplace', [platformAddr]);
     const erc721 = await viem.deployContract('TestERC721');
 
     await erc721.write.mint([sellerAddr, 777n], { account: seller.account });
@@ -94,7 +95,7 @@ describe('Marketplace (Day 4)', async function () {
   });
 
   it('should update price by seller and use new price to buy', async function () {
-    const market = await viem.deployContract('Marketplace');
+    const market = await viem.deployContract('Marketplace', [platformAddr]);
     const erc1155 = await viem.deployContract('TestERC1155');
 
     await erc1155.write.mint([sellerAddr, 900n, 2n], { account: seller.account });
@@ -120,7 +121,7 @@ describe('Marketplace (Day 4)', async function () {
   });
 
   it('should revert on wrong value / invalid amount / unauthorized actions', async function () {
-    const market = await viem.deployContract('Marketplace');
+    const market = await viem.deployContract('Marketplace', [platformAddr]);
     const erc1155 = await viem.deployContract('TestERC1155');
 
     await erc1155.write.mint([sellerAddr, 1000n, 3n], { account: seller.account });

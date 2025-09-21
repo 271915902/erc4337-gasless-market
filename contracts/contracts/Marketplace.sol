@@ -7,16 +7,28 @@ import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+import {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
+import {ERC165Checker} from "@openzeppelin/contracts/utils/introspection/ERC165Checker.sol";
 
 /**
- * @title Marketplace (Day 4：购/撤/改价)
- * @notice 支持托管式上架 ERC721 与 ERC1155，并提供购买、取消上架与改价功能。
+ * @title Marketplace (Day 5：平台费与版税)
+ * @notice 支持托管式上架 ERC721 与 ERC1155，提供购买、取消上架与改价功能，
+ *         集成 ERC-2981 版税标准和可配置的平台费。
  * @dev 继承 AccessControl 便于后续扩展平台角色；继承 ReentrancyGuard 防止重入；
  *      继承 ERC721Holder 与 ERC1155Holder 以接收 safeTransferFrom。
+ *      结算顺序：买家支付 → 平台费 → 版税 → 卖家收益
  */
 contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Holder {
     // ============ Roles ============
     bytes32 public constant ADMIN_ROLE = DEFAULT_ADMIN_ROLE;
+
+    // ============ Platform Fee ============
+    /// @notice 平台费率，以基点表示（1 基点 = 0.01%，10000 基点 = 100%）
+    uint256 public platformFeeRate = 250; // 默认 2.5%
+    /// @notice 平台费接收地址
+    address public platformFeeRecipient;
+    /// @notice 最大平台费率（10%）
+    uint256 public constant MAX_PLATFORM_FEE_RATE = 1000;
 
     // ============ Types ============
     struct Listing {
@@ -45,9 +57,21 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
     );
 
     // 新增事件：购买/取消/改价
-    event Purchased(uint256 indexed listingId, address indexed buyer, uint256 amount, uint256 totalPrice);
+    event Purchased(
+        uint256 indexed listingId,
+        address indexed buyer,
+        uint256 amount,
+        uint256 totalPrice,
+        uint256 platformFee,
+        uint256 royaltyFee,
+        uint256 sellerProceeds
+    );
     event Cancelled(uint256 indexed listingId);
     event PriceUpdated(uint256 indexed listingId, uint256 oldPrice, uint256 newPrice);
+
+    // 平台费相关事件
+    event PlatformFeeUpdated(uint256 oldRate, uint256 newRate);
+    event PlatformFeeRecipientUpdated(address oldRecipient, address newRecipient);
 
     // 错误
     error PriceZero();
@@ -59,12 +83,17 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
     error InvalidAmount();
     error ValueMismatch();
     error ETHTransferFailed();
+    error InvalidFeeRate();
+    error ZeroAddress();
 
     /**
-     * @notice 构造函数，授予部署者管理员角色。
+     * @notice 构造函数，授予部署者管理员角色，设置平台费接收人。
+     * @param _platformFeeRecipient 平台费接收地址
      */
-    constructor() {
+    constructor(address _platformFeeRecipient) {
+        if (_platformFeeRecipient == address(0)) revert ZeroAddress();
         _grantRole(ADMIN_ROLE, msg.sender);
+        platformFeeRecipient = _platformFeeRecipient;
     }
 
     /**
@@ -74,6 +103,71 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
      */
     function getListing(uint256 listingId) external view returns (Listing memory info) {
         info = listings[listingId];
+    }
+
+    /**
+     * @notice 计算购买费用分配：平台费、版税、卖家收益
+     * @param asset NFT 合约地址
+     * @param tokenId 代币 ID
+     * @param totalPrice 总价格
+     * @return platformFee 平台费
+     * @return royaltyFee 版税费用
+     * @return royaltyRecipient 版税接收人
+     * @return sellerProceeds 卖家收益
+     */
+    function calculateFees(
+        address asset,
+        uint256 tokenId,
+        uint256 totalPrice
+    ) public view returns (uint256 platformFee, uint256 royaltyFee, address royaltyRecipient, uint256 sellerProceeds) {
+        // 计算平台费
+        platformFee = (totalPrice * platformFeeRate) / 10000;
+
+        // 检查是否支持 ERC-2981 版税标准
+        if (ERC165Checker.supportsInterface(asset, type(IERC2981).interfaceId)) {
+            (royaltyRecipient, royaltyFee) = IERC2981(asset).royaltyInfo(tokenId, totalPrice);
+        } else {
+            royaltyFee = 0;
+            royaltyRecipient = address(0);
+        }
+
+        // 确保总费用不超过总价格
+        uint256 totalFees = platformFee + royaltyFee;
+        if (totalFees > totalPrice) {
+            // 按比例缩减费用
+            uint256 scale = (totalPrice * 10000) / totalFees;
+            platformFee = (platformFee * scale) / 10000;
+            royaltyFee = (royaltyFee * scale) / 10000;
+        }
+
+        // 卖家收益 = 总价格 - 平台费 - 版税
+        sellerProceeds = totalPrice - platformFee - royaltyFee;
+    }
+
+    /**
+     * @notice 设置平台费率（仅管理员）
+     * @param _platformFeeRate 新的平台费率（基点，最大 1000 = 10%）
+     */
+    function setPlatformFeeRate(uint256 _platformFeeRate) external onlyRole(ADMIN_ROLE) {
+        if (_platformFeeRate > MAX_PLATFORM_FEE_RATE) revert InvalidFeeRate();
+
+        uint256 oldRate = platformFeeRate;
+        platformFeeRate = _platformFeeRate;
+
+        emit PlatformFeeUpdated(oldRate, _platformFeeRate);
+    }
+
+    /**
+     * @notice 设置平台费接收人（仅管理员）
+     * @param _platformFeeRecipient 新的平台费接收地址
+     */
+    function setPlatformFeeRecipient(address _platformFeeRecipient) external onlyRole(ADMIN_ROLE) {
+        if (_platformFeeRecipient == address(0)) revert ZeroAddress();
+
+        address oldRecipient = platformFeeRecipient;
+        platformFeeRecipient = _platformFeeRecipient;
+
+        emit PlatformFeeRecipientUpdated(oldRecipient, _platformFeeRecipient);
     }
 
     /**
@@ -149,6 +243,7 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
     /**
      * @notice 购买指定 listing 的指定数量。
      * @dev 仅支持原生 ETH 支付；采用 Checks-Effects-Interactions，函数带 nonReentrant 保护。
+     *      结算顺序：买家支付 → 平台费 → 版税 → 卖家收益
      * @param listingId 上架 ID
      * @param amount 购买数量；ERC721 必须为 1；ERC1155 必须 1..剩余
      */
@@ -162,8 +257,15 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
             if (amount != 1) revert InvalidAmount();
         }
 
-        uint256 total = lst.price * amount;
-        if (msg.value != total) revert ValueMismatch();
+        uint256 totalPrice = lst.price * amount;
+        if (msg.value != totalPrice) revert ValueMismatch();
+
+        // 计算费用分配
+        (uint256 platformFee, uint256 royaltyFee, address royaltyRecipient, uint256 sellerProceeds) = calculateFees(
+            lst.asset,
+            lst.tokenId,
+            totalPrice
+        );
 
         // Effects
         if (lst.isERC1155) {
@@ -175,17 +277,33 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
             lst.active = false;
         }
 
-        // Interactions：先转移 NFT，再将款项转给卖家；任一步失败都会整体回滚
+        // Interactions：先转移 NFT，再按顺序分配资金
         if (lst.isERC1155) {
             IERC1155(lst.asset).safeTransferFrom(address(this), msg.sender, lst.tokenId, amount, "");
         } else {
             IERC721(lst.asset).safeTransferFrom(address(this), msg.sender, lst.tokenId);
         }
 
-        (bool ok, ) = payable(lst.seller).call{value: total}("");
-        if (!ok) revert ETHTransferFailed();
+        // 资金分配：平台费 → 版税 → 卖家收益
+        // 1. 平台费
+        if (platformFee > 0) {
+            (bool platformOk, ) = payable(platformFeeRecipient).call{value: platformFee}("");
+            if (!platformOk) revert ETHTransferFailed();
+        }
 
-        emit Purchased(listingId, msg.sender, amount, total);
+        // 2. 版税
+        if (royaltyFee > 0 && royaltyRecipient != address(0)) {
+            (bool royaltyOk, ) = payable(royaltyRecipient).call{value: royaltyFee}("");
+            if (!royaltyOk) revert ETHTransferFailed();
+        }
+
+        // 3. 卖家收益
+        if (sellerProceeds > 0) {
+            (bool sellerOk, ) = payable(lst.seller).call{value: sellerProceeds}("");
+            if (!sellerOk) revert ETHTransferFailed();
+        }
+
+        emit Purchased(listingId, msg.sender, amount, totalPrice, platformFee, royaltyFee, sellerProceeds);
     }
 
     /**
@@ -229,6 +347,30 @@ contract Marketplace is AccessControl, ReentrancyGuard, ERC721Holder, ERC1155Hol
         lst.price = newPrice;
 
         emit PriceUpdated(listingId, old, newPrice);
+    }
+
+    /**
+     * @notice 获取当前平台费率
+     * @return 平台费率（基点）
+     */
+    function getPlatformFeeRate() external view returns (uint256) {
+        return platformFeeRate;
+    }
+
+    /**
+     * @notice 获取平台费接收人地址
+     * @return 平台费接收人地址
+     */
+    function getPlatformFeeRecipient() external view returns (address) {
+        return platformFeeRecipient;
+    }
+
+    /**
+     * @notice 获取最大平台费率限制
+     * @return 最大平台费率（基点）
+     */
+    function getMaxPlatformFeeRate() external pure returns (uint256) {
+        return MAX_PLATFORM_FEE_RATE;
     }
 
     /**
