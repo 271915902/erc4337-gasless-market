@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { network } from 'hardhat';
 
-describe('Marketplace (Day 4)', async function () {
+describe('Marketplace test', async function () {
   const { viem } = await network.connect();
   const publicClient = await viem.getPublicClient();
   const [seller, buyer, other, platformFeeRecipient] = await viem.getWalletClients();
