@@ -627,9 +627,9 @@ class PaymasterSigningService {
 
 // 路由设置
 const signingService = new PaymasterSigningService(
-  process.env.SIGNER_PRIVATE_KEY!,
-  process.env.PAYMASTER_CONTRACT!,
-  new ethers.providers.JsonRpcProvider(process.env.RPC_URL!),
+  configVariable('SIGNER_PRIVATE_KEY')!,
+  configVariable('PAYMASTER_CONTRACT')!,
+  new ethers.providers.JsonRpcProvider(configVariable('RPC_URL')!),
 );
 
 app.post('/request-sponsorship', signingService.requestSponsorship.bind(signingService));

@@ -1,0 +1,21 @@
+{
+  "chainId": 11155111,
+  "deployer": "0xdcc072fb05e18626bd3cc32e7a405c3b6ea946bd",
+  "deploymentTime": "2025-09-28T09:20:41.576Z",
+  "contracts": {
+    "marketplace": {
+      "address": "0x2590e1f599d509ded2efb7c2e3712930d4b5ebe3",
+      "deploymentHash": "0x996b38114b403490a2d37e2bfe907b5ef84cbc492fb1e61e363c548542f8f921",
+      "constructorArgs": ["0xdcc072fb05e18626bd3cc32e7a405c3b6ea946bd"]
+    },
+    "paymaster": {
+      "address": "0x5eadbfe43368e5d969da7855ca773bd0f64cbb9f",
+      "deploymentHash": "0x308297383bf271e377eeeaabdbf5c30eb1c4dfdecb94f6567ce0ef61655c7080",
+      "constructorArgs": [
+        "0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789",
+        "0x2590e1f599d509ded2efb7c2e3712930d4b5ebe3",
+        "0xdcc072fb05e18626bd3cc32e7a405c3b6ea946bd"
+      ]
+    }
+  }
+}

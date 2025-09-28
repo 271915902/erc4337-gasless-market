@@ -401,9 +401,11 @@ function safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {
 ```typescript
 // 1. 环境变量管理
 const config = {
-  signerPrivateKey: process.env.SIGNER_PRIVATE_KEY,
-  hsmEndpoint: process.env.HSM_ENDPOINT,
-  keyRotationInterval: parseInt(process.env.KEY_ROTATION_INTERVAL || '604800'), // 7天
+  // 1. keystore 管理（hardhat-keystore）
+  // 需在脚本中从 'hardhat/config' 导入 configVariable
+  signerPrivateKey: configVariable('SIGNER_PRIVATE_KEY'),
+  hsmEndpoint: configVariable('HSM_ENDPOINT'),
+  keyRotationInterval: parseInt(configVariable('KEY_ROTATION_INTERVAL') || '604800'), // 7天
 };
 
 // 2. 密钥验证

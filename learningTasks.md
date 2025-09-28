@@ -91,7 +91,7 @@
 ### Day 8：部署与验证（测试网）（学习任务）
 
 - 学习目标：完成测试网部署与合约验证流程。
-- 核心概念：Hardhat 网络配置；Etherscan 验证；环境变量与密钥安全。
+- 核心概念：Hardhat 网络配置；Etherscan 验证；keystore 与密钥安全。
 - 实操练习：编写 `scripts/deploy` 与 `scripts/verify`；输出部署地址与参数记录；提供 `.env.example`。
 - 自测问题：为何不能把私钥提交到仓库？如何在 CI 中安全注入？
 - 建议时长：5–6 小时。

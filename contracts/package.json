@@ -3,7 +3,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "hardhat test"
+    "test": "hardhat test",
+    "compile": "hardhat compile",
+    "deploy:marketplace": "hardhat run scripts/deploy-marketplace.ts --network sepolia",
+    "deploy:paymaster": "hardhat run scripts/deploy-paymaster.ts --network sepolia",
+    "deploy:all": "hardhat run scripts/deploy-all.ts --network sepolia",
+    "verify": "hardhat run scripts/verify-contracts.ts --network sepolia",
+    "fund:paymaster": "hardhat run scripts/fund-paymaster.ts --network sepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ignition": "^3.0.3",
@@ -16,6 +22,7 @@
     "viem": "^2.37.5"
   },
   "dependencies": {
-    "@account-abstraction/contracts": "^0.8.0"
+    "@account-abstraction/contracts": "^0.8.0",
+    "dotenv": "^17.2.2"
   }
 }
