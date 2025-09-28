@@ -4,7 +4,7 @@ import { parseEther, formatEther } from 'viem';
 
 import { network } from 'hardhat';
 
-describe('Marketplace Day 5: 平台费与版税 (EIP-2981)', async function () {
+describe('Marketplace 平台费与版税 (EIP-2981)', async function () {
   const { viem } = await network.connect();
   const publicClient = await viem.getPublicClient();
   const [deployer, seller, buyer, platformFeeRecipient, royaltyRecipient] =
