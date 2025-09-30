@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "npm -ws run lint || echo 'no lint script in some workspaces'",
-    "prepare": "husky"
+    "prepare": "husky",
+    "sync:deployments": "node scripts/sync-deployments.mjs"
   },
   "keywords": [],
   "author": "",
