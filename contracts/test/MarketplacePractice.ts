@@ -11,6 +11,7 @@ describe('市场合约测试用例', async () => {
 
   it('测试ERC721是否可以铸造成功', async () => {
     const erc721 = await viem.deployContract('TestERC721');
+    console.log('erc721.address', erc721.address);
     // 判断有没有部署成功
     assert.ok(erc721.address);
     await erc721.write.mint([sellerAddr, 10n], { account: seller.account });

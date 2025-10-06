@@ -126,15 +126,28 @@
 
 ## Day 10：页面—探索/上架
 
-目标：读合约展示与上架交互。
+目标：读合约展示与上架交互（支持 gasless 切换），交付清晰可用的探索与上架页面。
 
-- [ ] Home/探索：读取 listing 列表与状态
-- [ ] List/上架：表单校验、链上上架交易（含 gasless 选项）
-- [ ] 组件化与 UI 细节（空态、loading、错误提示）
+- [x] 实现 Home 页面（`/`）读取并展示 listings
+- [x] 实现 List 页面（`/list`）完成上架表单与交互
+- [x] 集成 gasless 切换（4337 智能账户）并贯穿写操作
+- [x] 完成组件化与 UI 细节（空态、loading、错误提示）
+      任务拆解：
+- [x] Home/探索 - [x] 读取 `Marketplace` 合约 listings：分页、按最新排序 - [x] 展示字段：NFT合约、TokenId、价格、卖家、状态 - [x] 状态标签与过滤：可购买/已售出/已取消（已展示 active 标签）- [x] 统一加载态与空态组件；错误提示（Toast）
+- [x] List/上架 - [x] 路由与页面：`/list`，表单容器与布局 - [x] 表单字段：NFT类型（ERC721/1155）、合约地址、TokenId、数量（仅1155）、价格（ETH）- [x] 本地校验：地址合法、数值>0；提交按钮按校验状态启用 - [x] 链上上架：调用 `Marketplace.listERC721/listERC1155`，成功后提示并可查看交易 - [x] 错误处理与重试：展示交易哈希（Etherscan 链接）
+- [x] Gasless 集成 - [x] 使用 `components/gasless-toggle.tsx` 控制是否走智能账户 - [x] 写操作封装支持 gasless/非 gasless 两种路径（占位 UserOperation）- [x] 为 Day12 预留后端签名接入接口与参数
+- [x] Hooks/Services - [x] `useListings`：读取列表、分页、刷新 - [x] `useListItem`：封装上架交易；支持 gasless/非 gasless；统一错误提示
+- [x] UI 细节 - [x] 组件化 `ListingCard` 与 `ListForm`，响应式布局 - [x] 使用基础 UI 组件与主题，保持一致性
       产出物：
-- [ ] 两个页面与对应 hooks/services
+- [ ] 页面：`app/app/page.tsx`（Home）、`app/app/list/page.tsx`（List）
+- [ ] 组件：`ListingCard`、`ListForm`、通用空态/加载/错误提示
+- [ ] hooks/services：`useListings`、`useListItem`（含 JSDoc 注释）
+- [ ] 接入说明：gasless 切换与交互说明（README 小节或 `docs/`）
       验收标准：
-- [ ] 可正常上架并在页面展示
+- [x] 本地启动后可读取并展示 listings；空态与加载态正常
+- [x] 在 List 页面可完成上架并在 Home 展示最新记录（交易成功后刷新/查看）
+- [x] gasless 开关对写操作路径生效；当前为占位路径，后续 Day12 接入
+- [x] 错误提示统一可见；操作后 UI 状态正确刷新
 
 ## Day 11：页面—详情/我的
 

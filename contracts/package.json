@@ -9,7 +9,8 @@
     "deploy:paymaster": "hardhat run scripts/deploy-paymaster.ts --network sepolia",
     "deploy:all": "hardhat run scripts/deploy-all.ts --network sepolia",
     "verify": "hardhat run scripts/verify-contracts.ts --network sepolia",
-    "fund:paymaster": "hardhat run scripts/fund-paymaster.ts --network sepolia"
+    "fund:paymaster": "hardhat run scripts/fund-paymaster.ts --network sepolia",
+    "deploy:test721": "hardhat run scripts/deploy-test-erc721.ts --network sepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ignition": "^3.0.3",

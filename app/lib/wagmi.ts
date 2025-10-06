@@ -14,7 +14,7 @@ import { injected } from 'wagmi/connectors';
  */
 export function createWagmiConfig() {
   const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL;
-  console.log(process.env.NEXT_PUBLIC_RPC_URL, '6666666');
+
   const transports = {
     [mainnet.id]: http(rpcUrl || 'https://rpc.ankr.com/eth'),
     [sepolia.id]: http(rpcUrl || 'https://rpc.sepolia.org'),
