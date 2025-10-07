@@ -162,7 +162,8 @@ async function main() {
     console.log(`   npx hardhat run scripts/fund-paymaster.ts --network sepolia`);
     console.log('2. 验证合约代码:');
     console.log(`   npx hardhat run scripts/verify-contracts.ts --network sepolia`);
-    console.log('3. 更新前端配置文件中的合约地址');
+    console.log('3. 回到前端目录更新前端配置文件中的合约地址:');
+    console.log(`   npm run sync:deployments -- 11155111`);
 
     return deploymentResults;
   } catch (error) {

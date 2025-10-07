@@ -1,20 +1,20 @@
 {
   "chainId": 11155111,
   "deployer": "0xdcc072fb05e18626bd3cc32e7a405c3b6ea946bd",
-  "deploymentTime": "2025-09-28T09:20:41.576Z",
+  "deploymentTime": "2025-10-06T10:48:35.762Z",
   "contracts": {
     "marketplace": {
-      "address": "0x2590e1f599d509ded2efb7c2e3712930d4b5ebe3",
-      "deploymentHash": "0x996b38114b403490a2d37e2bfe907b5ef84cbc492fb1e61e363c548542f8f921",
+      "address": "0x42ace9f2ab8b54e397acd0671bc7ec780cf11fa0",
+      "deploymentHash": "0x0e26dab8b5f70c971cb40cf4e805dba97cc784bfdcdc349284d64b0f976babaa",
       "constructorArgs": ["0xdcc072fb05e18626bd3cc32e7a405c3b6ea946bd"]
     },
     "paymaster": {
-      "address": "0x5eadbfe43368e5d969da7855ca773bd0f64cbb9f",
-      "deploymentHash": "0x308297383bf271e377eeeaabdbf5c30eb1c4dfdecb94f6567ce0ef61655c7080",
+      "address": "0x4ea30eac8a960d39d4bb206a8e53aabafea86108",
+      "deploymentHash": "0x081f6ed3dc86375d364f9b8da72c0614a0ea1f61f8fafe5b5b1f2d96091fec02",
       "constructorArgs": [
         "0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789",
-        "0x2590e1f599d509ded2efb7c2e3712930d4b5ebe3",
-        "0xdcc072fb05e18626bd3cc32e7a405c3b6ea946bd"
+        "0x42ace9f2ab8b54e397acd0671bc7ec780cf11fa0",
+        "0xd38984f3cD66e9D0302f0D2635CACD5f10d0768e"
       ]
     }
   }

@@ -62,15 +62,15 @@ export function ListForm() {
   };
 
   // 成功后跳转到主页并提示
-  useEffect(() => {
-    if (txHash && !isPending) {
-      setMsg('已提交成功，即将返回主页...');
-      const t = setTimeout(() => {
-        router.push('/');
-      }, 1500);
-      return () => clearTimeout(t);
-    }
-  }, [txHash, isPending, router]);
+  // useEffect(() => {
+  //   if (txHash && !isPending) {
+  //     setMsg('已提交成功，即将返回主页...');
+  //     const t = setTimeout(() => {
+  //       router.push('/');
+  //     }, 1500);
+  //     return () => clearTimeout(t);
+  //   }
+  // }, [txHash, isPending, router]);
 
   return (
     <form onSubmit={onSubmit} className="max-w-xl space-y-4">

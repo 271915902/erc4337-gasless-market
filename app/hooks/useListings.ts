@@ -81,7 +81,7 @@ export function useListings({ pageSize = 20 }: { pageSize?: number } = {}) {
     contracts,
     query: { enabled: !!address && range.length > 0, staleTime: 10_000 },
   });
-  console.log(listingsData, 'wagmi 批量读取 listings');
+
   const items: MarketplaceListing[] = useMemo(() => {
     if (!listingsData) return [];
     const out: MarketplaceListing[] = [];

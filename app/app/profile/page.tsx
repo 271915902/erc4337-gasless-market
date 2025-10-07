@@ -6,6 +6,9 @@ import type { MarketplacePurchasedEvent } from '../../lib/abi/marketplace';
 import { marketplaceAbi } from '../../lib/abi/marketplace';
 import { fetchContractAddress } from '../../lib/deployments';
 import { ListingCard } from '../../components/listing-card';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import { formatEther } from 'viem';
 
 export default function ProfilePage() {
   const { address } = useAccount();
@@ -56,54 +59,85 @@ export default function ProfilePage() {
   }, [address, client, chainId]);
 
   return (
-    <main className="p-4 space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">我的</h2>
-        <button className="text-sm underline" onClick={() => refetch()}>
-          刷新
-        </button>
-      </div>
-
-      <section className="space-y-3">
-        <h3 className="text-sm font-medium">我的上架</h3>
-        {isLoading && <div>加载中...</div>}
-        {error && <div className="text-red-600 text-sm">读取失败：{String(error.message)}</div>}
-        {!isLoading &&
-          !error &&
-          (mine.length ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {mine.map((it) => (
-                <ListingCard key={String(it.id)} item={it} />
-              ))}
-            </div>
-          ) : (
-            <div className="text-sm opacity-70">暂无上架记录</div>
-          ))}
+    <main className="space-y-8">
+      <section className="rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-blue-950/40 dark:via-indigo-950/40 dark:to-purple-950/40 p-6 md:p-8">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
+            <span className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 bg-clip-text text-transparent">
+              我的
+            </span>
+          </h2>
+          <Button variant="outline" onClick={() => refetch()}>
+            刷新
+          </Button>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">查看你的上架与购买记录</p>
       </section>
 
-      <section className="space-y-3">
-        <h3 className="text-sm font-medium">我的成交</h3>
-        {loadingEvents && <div>加载中...</div>}
-        {eventError && <div className="text-red-600 text-sm">事件读取失败：{eventError}</div>}
-        {!loadingEvents &&
-          !eventError &&
-          (purchased.length ? (
-            <div className="space-y-2">
-              {purchased.map((ev, idx) => (
-                <div key={idx} className="border rounded p-3 text-sm flex flex-col gap-1">
-                  <div>ListingId：{String(ev.listingId)}</div>
-                  <div>数量：{String(ev.amount)}</div>
-                  <div>总价（wei）：{String(ev.totalPrice)}</div>
-                  <div>
-                    平台费：{String(ev.platformFee)}；版税：{String(ev.royaltyFee)}；卖家收益：
-                    {String(ev.sellerProceeds)}
-                  </div>
+      <section className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>我的上架</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading && <div className="text-sm text-muted-foreground">加载中...</div>}
+            {error && (
+              <div className="text-sm text-destructive">读取失败：{String(error.message)}</div>
+            )}
+            {!isLoading &&
+              !error &&
+              (mine.length ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {mine.map((it) => (
+                    <ListingCard key={String(it.id)} item={it} />
+                  ))}
                 </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">暂无上架记录</div>
               ))}
-            </div>
-          ) : (
-            <div className="text-sm opacity-70">暂无成交记录</div>
-          ))}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="space-y-4">
+        <Card>
+          <CardHeader className="flex-row items-center justify-between">
+            <CardTitle>我的成交</CardTitle>
+            <Button variant="ghost" onClick={() => refetch()}>
+              刷新列表
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {loadingEvents && <div className="text-sm text-muted-foreground">加载中...</div>}
+            {eventError && (
+              <div className="text-sm text-destructive">事件读取失败：{eventError}</div>
+            )}
+            {!loadingEvents &&
+              !eventError &&
+              (purchased.length ? (
+                <div className="space-y-3">
+                  {purchased.map((ev, idx) => (
+                    <Card key={idx}>
+                      <CardContent className="p-4 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>ListingId：{String(ev.listingId)}</div>
+                          <div>数量：{String(ev.amount)}</div>
+                          <div>总价：{formatEther(ev.totalPrice)} ETH</div>
+                          <div>
+                            平台费：{formatEther(ev.platformFee)} ETH；版税：
+                            {formatEther(ev.royaltyFee)} ETH；卖家收益：
+                            {formatEther(ev.sellerProceeds)} ETH
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">暂无成交记录</div>
+              ))}
+          </CardContent>
+        </Card>
       </section>
     </main>
   );

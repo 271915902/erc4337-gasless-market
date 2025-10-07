@@ -32,7 +32,14 @@ async function main() {
   const tokenIdEnv = process.env.MINT_TOKEN_ID;
   const tokenId = tokenIdEnv ? BigInt(tokenIdEnv) : 1n;
   try {
-    await erc721.write.mint([to, tokenId], { account: deployer.account });
+    await erc721.write.mintWithURI(
+      [
+        to,
+        tokenId,
+        'https://creepy-fuchsia-horse.myfilebase.com/ipfs/QmeL7J4MQQJ7fT4byGpy4MySuTuL5m8nW7SCyee7BZEEhJ',
+      ],
+      { account: deployer.account },
+    );
     console.log(`✅ 已铸造 tokenId=${tokenId.toString()} 给 ${to}`);
   } catch (e: any) {
     console.warn('⚠️ 首次铸造失败（忽略）：', e?.message || String(e));
