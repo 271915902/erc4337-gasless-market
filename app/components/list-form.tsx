@@ -162,21 +162,28 @@ export function ListForm() {
         {approveError && <div className="text-sm text-red-600">授权失败：{approveError}</div>}
       </div>
 
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={!canSubmit() || isPending || approvePending}>
-          {isPending ? '提交中...' : '提交上架'}
-        </Button>
-        {txHash && (
-          <a
-            className="text-sm underline"
-            href={`https://sepolia.etherscan.io/tx/${txHash}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            查看交易
-          </a>
-        )}
-      </div>
+      {/* 提交按钮：仅在授权通过后显示 */}
+      {approvedAll ? (
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={!canSubmit() || isPending}>
+            {isPending ? '提交中...' : '提交上架'}
+          </Button>
+          {txHash && (
+            <a
+              className="text-sm underline"
+              href={`https://sepolia.etherscan.io/tx/${txHash}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              查看交易
+            </a>
+          )}
+        </div>
+      ) : (
+        <div className="text-xs text-muted-foreground">
+          请先完成授权，授权成功后将显示提交按钮。
+        </div>
+      )}
 
       {(error || msg) && (
         <div className={`text-sm ${error ? 'text-red-600' : 'text-green-700'}`}>

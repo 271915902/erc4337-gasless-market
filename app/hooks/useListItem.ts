@@ -7,12 +7,8 @@ import { useGasless } from '../components/providers';
 import { erc721Abi } from '../lib/abi/erc721';
 import { erc1155Abi } from '../lib/abi/erc1155';
 import { erc165Abi } from '../lib/abi/erc165';
-import { encodeFunctionData, http, formatEther, decodeEventLog } from 'viem';
-import { sepolia } from 'viem/chains';
-// permissionless 集成（简单账户）——使用 ESM import，便于 Next 打包
-import { createSmartAccountClient } from 'permissionless';
-import { createPimlicoClient } from 'permissionless/clients/pimlico';
-import { toSimpleSmartAccount } from 'permissionless/accounts';
+import { requestSponsorship, createAAClient, sendSponsoredUserOperation } from '../lib/gasless';
+import { encodeFunctionData } from 'viem';
 
 type ListERC721Args = { nft: `0x${string}`; tokenId: bigint; priceWei: bigint };
 type ListERC1155Args = { nft: `0x${string}`; tokenId: bigint; amount: bigint; priceWei: bigint };
@@ -29,34 +25,6 @@ const erc721TransferAbi = [
       { name: 'tokenId', type: 'uint256' },
     ],
     outputs: [],
-  },
-] as const;
-
-// EntryPoint 押金读取 ABI（用于区块内押金对比）
-const entryPointBalanceOfAbi = [
-  {
-    type: 'function',
-    name: 'balanceOf',
-    stateMutability: 'view',
-    inputs: [{ name: 'account', type: 'address' }],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const;
-
-// EntryPoint 事件 ABI：用于解码 UserOperationEvent 获取实际 paymaster 地址
-const entryPointEventsAbi = [
-  {
-    type: 'event',
-    name: 'UserOperationEvent',
-    inputs: [
-      { name: 'userOpHash', type: 'bytes32', indexed: true },
-      { name: 'sender', type: 'address', indexed: true },
-      { name: 'paymaster', type: 'address', indexed: true },
-      { name: 'nonce', type: 'uint256', indexed: false },
-      { name: 'success', type: 'bool', indexed: false },
-      { name: 'actualGasCost', type: 'uint256', indexed: false },
-      { name: 'actualGasUsed', type: 'uint256', indexed: false },
-    ],
   },
 ] as const;
 
@@ -85,114 +53,6 @@ export function useListItem() {
     version: '0.6' as const,
   };
   const BUNDLER_RPC = process.env.NEXT_PUBLIC_BUNDLER_RPC as string | undefined;
-
-  // 通过 permissionless 构建智能账户客户端
-  async function getSmartAccountClient() {
-    if (!walletClient) throw new Error('钱包客户端不可用，请重新连接钱包');
-    if (!walletClient.account) throw new Error('钱包账户不可用，请确认钱包已授权地址');
-    if (!BUNDLER_RPC) throw new Error('缺少 NEXT_PUBLIC_BUNDLER_RPC（Pimlico Bundler RPC）');
-    // 使用内置 SimpleAccount（permissionless 内置已知地址），创建 SimpleSmartAccount
-    const simpleAccount = await toSimpleSmartAccount({
-      client,
-      // 传入 WalletClient 作为 owner（符合 permissionless 文档：LocalAccount | EIP1193Provider | WalletClient）
-      owner: walletClient,
-      entryPoint: ENTRY_POINT,
-    });
-
-    // 创建 Paymaster 客户端（使用同一 Pimlico 端点），并注入到智能账户客户端
-    const paymasterClient = createPimlicoClient({
-      transport: http(BUNDLER_RPC),
-      entryPoint: ENTRY_POINT,
-    });
-
-    const sac = createSmartAccountClient({
-      account: simpleAccount,
-      chain: sepolia,
-      bundlerTransport: http(BUNDLER_RPC),
-      paymaster: paymasterClient,
-      userOperation: {
-        estimateFeesPerGas: async () => (await paymasterClient.getUserOperationGasPrice()).fast,
-      },
-    });
-    return sac;
-  }
-
-  // 读取 Paymaster 在 EntryPoint 的押金（兼容不同版本接口）
-  async function readPaymasterDeposit(entryPointAddr: `0x${string}`, paymasterAddr: `0x${string}`) {
-    // 优先尝试 balanceOf(address)
-    const balanceOfAbi = [
-      {
-        type: 'function',
-        name: 'balanceOf',
-        stateMutability: 'view',
-        inputs: [{ name: 'account', type: 'address' }],
-        outputs: [{ type: 'uint256' }],
-      },
-    ] as const;
-    try {
-      const dep = await client.readContract({
-        address: entryPointAddr,
-        abi: balanceOfAbi,
-        functionName: 'balanceOf',
-        args: [paymasterAddr],
-      });
-      return dep as bigint;
-    } catch (_) {
-      // 退回尝试 getDeposit(address)
-      const getDepositAbi = [
-        {
-          type: 'function',
-          name: 'getDeposit',
-          stateMutability: 'view',
-          inputs: [{ name: 'account', type: 'address' }],
-          outputs: [{ type: 'uint256' }],
-        },
-      ] as const;
-      try {
-        const dep = await client.readContract({
-          address: entryPointAddr,
-          abi: getDepositAbi,
-          functionName: 'getDeposit',
-          args: [paymasterAddr],
-        });
-        return dep as bigint;
-      } catch (_) {
-        // 最后尝试 getDepositInfo(address) {deposit:uint256,...}
-        const getDepositInfoAbi = [
-          {
-            type: 'function',
-            name: 'getDepositInfo',
-            stateMutability: 'view',
-            inputs: [{ name: 'account', type: 'address' }],
-            outputs: [
-              {
-                type: 'tuple',
-                components: [
-                  { name: 'deposit', type: 'uint256' },
-                  { name: 'staked', type: 'bool' },
-                  { name: 'stake', type: 'uint256' },
-                  { name: 'unstakeDelaySec', type: 'uint32' },
-                  { name: 'withdrawTime', type: 'uint48' },
-                ],
-              },
-            ],
-          },
-        ] as const;
-        try {
-          const info = (await client.readContract({
-            address: entryPointAddr,
-            abi: getDepositInfoAbi,
-            functionName: 'getDepositInfo',
-            args: [paymasterAddr],
-          })) as { deposit: bigint };
-          return info.deposit;
-        } catch (err) {
-          console.warn('读取 Paymaster 押金失败：EntryPoint 接口不兼容或未部署', err);
-          return 0n;
-        }
-      }
-    }
-  }
 
   const listERC721 = useCallback(
     async ({ nft, tokenId, priceWei }: ListERC721Args) => {
@@ -229,47 +89,40 @@ export function useListItem() {
         // - EOA 分支：沿用原有 isApprovedForAll/getApproved 检查
 
         // Gasless 集成：调用后端赞助服务获取 paymasterAndData
+        // 使用本地变量承载，避免首轮 setState 尚未生效导致读取为 null
+        let localPaymasterAndData: `0x${string}` | null = paymasterAndData;
         if (gaslessEnabled && owner) {
           try {
-            const resp = await fetch('/api/paymaster/sponsor', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ chainId, user: owner, func: 'listERC721' }),
+            const { paymasterAndData: pmd, sponsorInfo } = await requestSponsorship({
+              chainId,
+              user: owner as `0x${string}`,
+              func: 'listERC721',
             });
-            const data = await resp.json();
-            if (!resp.ok) {
-              console.warn('赞助请求失败:', data?.error || data);
-            } else {
-              console.log(data, '赞助data');
-              setSponsorInfo(data);
-              setPaymasterAndData(data?.paymasterAndData as `0x${string}`);
-              if (!data?.verify?.isValid) {
-                console.warn('签名校验未通过:', data?.verify?.reason);
-              } else {
-                console.info('赞助授权成功，paymasterAndData 已生成');
-              }
+            if (sponsorInfo) setSponsorInfo(sponsorInfo);
+            if (!sponsorInfo?.verify?.isValid) {
+              console.warn('签名校验未通过:', sponsorInfo?.verify?.reason);
+            } else if (pmd) {
+              console.info('赞助授权成功，paymasterAndData 已生成');
             }
+            localPaymasterAndData = pmd ?? null;
+            setPaymasterAndData(localPaymasterAndData);
           } catch (e: any) {
             console.warn('赞助服务异常:', e?.message || String(e));
           }
         }
 
-        console.log(gaslessEnabled, paymasterAndData, 'gaslessEnabled');
+        console.log(gaslessEnabled, localPaymasterAndData, 'gaslessEnabled');
 
-        if (gaslessEnabled && paymasterAndData) {
+        if (gaslessEnabled && localPaymasterAndData) {
           // 走 ERC-4337：构建 calldata 并通过 Bundler 发送 UserOperation
-          const sac = await getSmartAccountClient();
-          const sacAddr = sac.account.address as `0x${string}`;
-          // 从 paymasterAndData 前 20 字节解析 Paymaster 地址
-          const pmAddr = ('0x' + paymasterAndData.slice(2, 42)) as `0x${string}`;
-          const depBefore = await readPaymasterDeposit(ENTRY_POINT.address, pmAddr);
-          console.info('[Gasless][ERC721] 进入 ERC-4337 分支', {
-            sac: sac,
-            marketplace: address,
-            paymaster: pmAddr,
-            depositBeforeWei: depBefore.toString(),
-            depositBeforeEth: formatEther(depBefore),
+          const sac = await createAAClient({
+            client,
+            walletClient,
+            entryPoint: ENTRY_POINT,
+            bundlerRpc: BUNDLER_RPC as string,
           });
+          const sacAddr = sac.account.address as `0x${string}`;
+          // 进入 ERC-4337 分支
           // AA 上架要求：NFT 必须先由智能账户地址持有
           const tokenOwner = (await client.readContract({
             address: nft,
@@ -337,86 +190,16 @@ export function useListItem() {
           });
           calls.push({ to: address, value: 0n, data: listCalldata });
 
-          // 直接使用 sendUserOperation + paymaster/address 分离的数据
-          const uoHash = await sac.sendUserOperation({ calls });
-          setUserOpHash(uoHash);
-          // 等待打包上链，拿到最终交易哈希
-          const receipt = await sac.waitForUserOperationReceipt({ hash: uoHash });
-          setTxHash(receipt?.receipt?.transactionHash as `0x${string}`);
-          // 解码 EntryPoint 的 UserOperationEvent，确认实际使用的 Paymaster 地址
-          let usedPaymasterAddr: `0x${string}` | null = null;
-          try {
-            const logs = (receipt?.receipt?.logs || []) as any[];
-            for (const lg of logs) {
-              if (!lg?.address || lg.address.toLowerCase() !== ENTRY_POINT.address.toLowerCase())
-                continue;
-              try {
-                const ev = decodeEventLog({
-                  abi: entryPointEventsAbi as any,
-                  data: lg.data,
-                  topics: lg.topics,
-                });
-                if (ev?.eventName === 'UserOperationEvent') {
-                  const args: any = ev.args || {};
-                  usedPaymasterAddr = (args.paymaster || null) as `0x${string}` | null;
-                  break;
-                }
-              } catch (_) {
-                // 忽略无法解码的日志
-              }
-            }
-          } catch (_) {}
-
-          const effectivePaymaster = usedPaymasterAddr ?? pmAddr;
-          const paymasterMismatch =
-            usedPaymasterAddr && usedPaymasterAddr.toLowerCase() !== pmAddr.toLowerCase();
-
-          const depAfterLatest = await readPaymasterDeposit(
-            ENTRY_POINT.address,
-            effectivePaymaster,
-          );
-          const blockNumber = receipt?.receipt?.blockNumber;
-          let depAfterAtBlock = depAfterLatest;
-          if (blockNumber) {
-            try {
-              depAfterAtBlock = (await client.readContract({
-                address: ENTRY_POINT.address,
-                abi: entryPointBalanceOfAbi,
-                functionName: 'balanceOf',
-                args: [effectivePaymaster],
-                // 读取该交易所在区块的押金，避免后续补仓干扰
-                blockNumber,
-              })) as bigint;
-            } catch (e) {
-              // 若区块读取失败，回退到最新值
-              depAfterAtBlock = depAfterLatest;
-            }
-          }
-          const deltaLatest = depBefore - depAfterLatest;
-          const deltaAtBlock = depBefore - depAfterAtBlock;
-          const actualGasUsed = receipt?.actualGasUsed ?? 0n;
-          const actualGasCost = receipt?.actualGasCost ?? 0n;
-          console.info('[Gasless][ERC721] 完成 ERC-4337 执行', {
-            userOpHash: uoHash,
-            txHash: receipt?.receipt?.transactionHash,
-            entryPoint: ENTRY_POINT.address,
-            paymasterFromEvent: usedPaymasterAddr || '0x0',
-            paymasterFromSponsorData: pmAddr,
-            effectivePaymaster,
-            paymasterMismatch,
-            // UserOp 成本（最可靠）
-            actualGasUsed: actualGasUsed.toString(),
-            actualGasCostWei: actualGasCost.toString(),
-            actualGasCostEth: formatEther(actualGasCost),
-            // Paymaster 押金对比（最新 vs 区块内）
-            depositBeforeWei: depBefore.toString(),
-            depositAfterLatestWei: depAfterLatest.toString(),
-            depositAfterAtBlockWei: depAfterAtBlock.toString(),
-            deltaLatestWei: deltaLatest.toString(),
-            deltaLatestEth: formatEther(deltaLatest < 0n ? -deltaLatest : deltaLatest),
-            deltaAtBlockWei: deltaAtBlock.toString(),
-            deltaAtBlockEth: formatEther(deltaAtBlock < 0n ? -deltaAtBlock : deltaAtBlock),
+          const exec = await sendSponsoredUserOperation({
+            client,
+            entryPointAddr: ENTRY_POINT.address,
+            paymasterAndData: localPaymasterAndData as `0x${string}`,
+            sac,
+            calls,
+            label: '[Gasless][ERC721]',
           });
+          setUserOpHash(exec.userOpHash);
+          if (exec.txHash) setTxHash(exec.txHash);
         } else {
           // 回退到 EOA 交易：执行 EOA 授权检查与仿真
           let ok = false;
@@ -560,25 +343,23 @@ export function useListItem() {
         }
 
         // Gasless 集成：调用后端赞助服务获取 paymasterAndData
+        // 使用本地变量承载，避免首轮 setState 尚未生效导致读取为 null
+        let localPaymasterAndData1155: `0x${string}` | null = paymasterAndData;
         if (gaslessEnabled && owner) {
           try {
-            const resp = await fetch('/api/paymaster/sponsor', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ chainId, user: owner, func: 'listERC1155' }),
+            const { paymasterAndData: pmd, sponsorInfo } = await requestSponsorship({
+              chainId,
+              user: owner as `0x${string}`,
+              func: 'listERC1155',
             });
-            const data = await resp.json();
-            if (!resp.ok) {
-              console.warn('赞助请求失败:', data?.error || data);
-            } else {
-              setSponsorInfo(data);
-              setPaymasterAndData(data?.paymasterAndData as `0x${string}`);
-              if (!data?.verify?.isValid) {
-                console.warn('签名校验未通过:', data?.verify?.reason);
-              } else {
-                console.info('赞助授权成功，paymasterAndData 已生成');
-              }
+            if (sponsorInfo) setSponsorInfo(sponsorInfo);
+            if (!sponsorInfo?.verify?.isValid) {
+              console.warn('签名校验未通过:', sponsorInfo?.verify?.reason);
+            } else if (pmd) {
+              console.info('赞助授权成功，paymasterAndData 已生成');
             }
+            localPaymasterAndData1155 = pmd ?? null;
+            setPaymasterAndData(localPaymasterAndData1155);
           } catch (e: any) {
             console.warn('赞助服务异常:', e?.message || String(e));
           }
@@ -599,39 +380,30 @@ export function useListItem() {
         //   const details = simErr?.details ? String(simErr.details) : '';
         //   throw new Error(`交易预执行失败：${msg}${details ? ` | 详情：${details}` : ''}`);
         // }
-        console.log(gaslessEnabled, paymasterAndData, 'gaslessEnabled');
-        if (gaslessEnabled && paymasterAndData) {
+        console.log(gaslessEnabled, localPaymasterAndData1155, 'gaslessEnabled');
+        if (gaslessEnabled && localPaymasterAndData1155) {
           // 走 ERC-4337：构建 calldata 并通过 Bundler 发送 UserOperation
-          const sac = await getSmartAccountClient();
-          const pmAddr = ('0x' + paymasterAndData.slice(2, 42)) as `0x${string}`;
-          const depBefore = await readPaymasterDeposit(ENTRY_POINT.address, pmAddr);
-          console.info('[Gasless][ERC1155] 进入 ERC-4337 分支', {
-            marketplace: address,
-            paymaster: pmAddr,
-            depositBeforeWei: depBefore.toString(),
-            depositBeforeEth: formatEther(depBefore),
+          const sac = await createAAClient({
+            client,
+            walletClient,
+            entryPoint: ENTRY_POINT,
+            bundlerRpc: BUNDLER_RPC as string,
           });
           const calldata = encodeFunctionData({
             abi: marketplaceAbi,
             functionName: 'listERC1155',
             args: [nft, tokenId, amount, priceWei],
           });
-          const uoHash = await sac.sendUserOperation({
+          const exec = await sendSponsoredUserOperation({
+            client,
+            entryPointAddr: ENTRY_POINT.address,
+            paymasterAndData: localPaymasterAndData1155 as `0x${string}`,
+            sac,
             calls: [{ to: address, value: 0n, data: calldata }],
+            label: '[Gasless][ERC1155]',
           });
-          setUserOpHash(uoHash);
-          const receipt = await sac.waitForUserOperationReceipt({ hash: uoHash });
-          setTxHash(receipt?.receipt?.transactionHash as `0x${string}`);
-          const depAfter = await readPaymasterDeposit(ENTRY_POINT.address, pmAddr);
-          const diff = depBefore - depAfter;
-          console.info('[Gasless][ERC1155] 完成 ERC-4337 执行', {
-            userOpHash: uoHash,
-            txHash: receipt?.receipt?.transactionHash,
-            depositAfterWei: depAfter.toString(),
-            depositAfterEth: formatEther(depAfter),
-            costWei: diff.toString(),
-            costEth: formatEther(diff < 0n ? -diff : diff),
-          });
+          setUserOpHash(exec.userOpHash);
+          if (exec.txHash) setTxHash(exec.txHash);
         } else {
           console.log('EOA 交易模式');
           // 回退到 EOA 交易

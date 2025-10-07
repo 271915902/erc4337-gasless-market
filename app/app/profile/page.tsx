@@ -33,23 +33,48 @@ export default function ProfilePage() {
       try {
         const mpAddr = await fetchContractAddress(chainId, 'marketplace');
         if (!mpAddr) throw new Error('缺少 Marketplace 部署地址');
-        const logs = await client.getLogs({
-          address: mpAddr,
-          abi: marketplaceAbi,
-          eventName: 'Purchased',
-          args: { buyer: address },
-          fromBlock: 0n,
-        });
-        const items: MarketplacePurchasedEvent[] = logs.map((l) => ({
-          listingId: BigInt(l.args.listingId as bigint),
-          buyer: l.args.buyer as `0x${string}`,
-          amount: BigInt(l.args.amount as bigint),
-          totalPrice: BigInt(l.args.totalPrice as bigint),
-          platformFee: BigInt(l.args.platformFee as bigint),
-          royaltyFee: BigInt(l.args.royaltyFee as bigint),
-          sellerProceeds: BigInt(l.args.sellerProceeds as bigint),
-        }));
-        setPurchased(items.reverse());
+
+        // Alchemy 免费层对 eth_getLogs 查询区间限制为最多 10 个区块
+        // 这里按 10 区块为窗口，回溯最近 1000 个区块以获取购买事件
+        const latest = await client.getBlockNumber();
+        const WINDOW: bigint = 10n;
+        const LOOKBACK: bigint = 1000n; // 可根据需要调整查询深度
+        const start = latest > LOOKBACK ? latest - LOOKBACK + 1n : 0n;
+
+        const allLogs: any[] = [];
+        for (let from = start; from <= latest; from += WINDOW) {
+          const to = from + WINDOW - 1n <= latest ? from + WINDOW - 1n : latest;
+          const windowLogs = await client.getLogs({
+            address: mpAddr,
+            abi: marketplaceAbi,
+            eventName: 'Purchased',
+            args: { buyer: address },
+            fromBlock: from,
+            toBlock: to,
+          });
+          if (windowLogs.length) allLogs.push(...windowLogs);
+        }
+
+        // 组装并按区块高度/日志索引倒序
+        const items: MarketplacePurchasedEvent[] = allLogs
+          .sort((a, b) => {
+            const bnA = (a.blockNumber ?? 0n) as bigint;
+            const bnB = (b.blockNumber ?? 0n) as bigint;
+            if (bnA !== bnB) return bnB > bnA ? 1 : -1;
+            const liA = (a.logIndex ?? 0) as number;
+            const liB = (b.logIndex ?? 0) as number;
+            return liB - liA;
+          })
+          .map((l) => ({
+            listingId: BigInt(l.args.listingId as bigint),
+            buyer: l.args.buyer as `0x${string}`,
+            amount: BigInt(l.args.amount as bigint),
+            totalPrice: BigInt(l.args.totalPrice as bigint),
+            platformFee: BigInt(l.args.platformFee as bigint),
+            royaltyFee: BigInt(l.args.royaltyFee as bigint),
+            sellerProceeds: BigInt(l.args.sellerProceeds as bigint),
+          }));
+        setPurchased(items);
       } catch (e: any) {
         setEventError(e?.message || String(e));
       } finally {
