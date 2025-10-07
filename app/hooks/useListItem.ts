@@ -4,6 +4,7 @@ import { useAccount, useChainId, useWriteContract, usePublicClient, useWalletCli
 import { fetchContractAddress } from '../lib/deployments';
 import { marketplaceAbi } from '../lib/abi/marketplace';
 import { useGasless } from '../components/providers';
+import { useTxLoading } from '../components/tx-loading-provider';
 import { erc721Abi } from '../lib/abi/erc721';
 import { erc1155Abi } from '../lib/abi/erc1155';
 import { erc165Abi } from '../lib/abi/erc165';
@@ -30,13 +31,13 @@ const erc721TransferAbi = [
 
 /**
  * useListItem：封装上架操作（支持占位 Gasless）
- * - 当开启 gasless 时，暂以 EOA 发送并提示“已走占位路径”，为 Day12 预留
- * - 正常 EOA 路径：使用浏览器钱包签名并发送交易
+
  */
 export function useListItem() {
   const chainId = useChainId();
   const { isConnected, address: owner } = useAccount();
   const { enabled: gaslessEnabled } = useGasless();
+  const { start: startLoading, stop: stopLoading } = useTxLoading();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<`0x${string}` | null>(null);
@@ -59,6 +60,7 @@ export function useListItem() {
       setError(null);
       setTxHash(null);
       setIsPending(true);
+      startLoading('上架提交中');
       try {
         if (!isConnected) throw new Error('请先连接钱包');
         const address = await fetchContractAddress(chainId, 'marketplace');
@@ -280,6 +282,7 @@ export function useListItem() {
         setError(e?.message || String(e));
       } finally {
         setIsPending(false);
+        stopLoading();
       }
     },
     [
@@ -299,6 +302,7 @@ export function useListItem() {
       setError(null);
       setTxHash(null);
       setIsPending(true);
+      startLoading('上架提交中');
       try {
         if (!isConnected) throw new Error('请先连接钱包');
         const address = await fetchContractAddress(chainId, 'marketplace');
@@ -420,6 +424,7 @@ export function useListItem() {
         setError(e?.message || String(e));
       } finally {
         setIsPending(false);
+        stopLoading();
       }
     },
     [

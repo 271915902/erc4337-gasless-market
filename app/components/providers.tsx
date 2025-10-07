@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { WagmiProvider } from 'wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TxLoadingProvider } from './tx-loading-provider';
 import { wagmiConfig } from '../lib/wagmi';
 
 /**
@@ -77,7 +78,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <SmartAccountProvider>{children}</SmartAccountProvider>
+        <SmartAccountProvider>
+          <TxLoadingProvider>{children}</TxLoadingProvider>
+        </SmartAccountProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );

@@ -5,6 +5,7 @@ import { fetchContractAddress } from '../lib/deployments';
 import { marketplaceAbi } from '../lib/abi/marketplace';
 import { useGasless } from '../components/providers';
 import { requestSponsorship, createAAClient, sendSponsoredUserOperation } from '../lib/gasless';
+import { useTxLoading } from '@/components/tx-loading-provider';
 import { encodeFunctionData } from 'viem';
 
 /**
@@ -17,6 +18,7 @@ export function useItemActions(listing?: { id: bigint; price?: bigint; isERC1155
   const { writeContractAsync } = useWriteContract();
   const client = usePublicClient();
   const { data: walletClient } = useWalletClient();
+  const { start: startLoading, stop: stopLoading } = useTxLoading();
 
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +36,7 @@ export function useItemActions(listing?: { id: bigint; price?: bigint; isERC1155
       setError(null);
       setTxHash(null);
       setIsPending(true);
+      startLoading('购买交易提交中');
       try {
         if (!isConnected) throw new Error('请先连接钱包');
         const addressMp = await fetchContractAddress(chainId, 'marketplace');
@@ -113,15 +116,17 @@ export function useItemActions(listing?: { id: bigint; price?: bigint; isERC1155
         setError(e?.message || String(e));
       } finally {
         setIsPending(false);
+        stopLoading();
       }
     },
-    [isConnected, chainId, gaslessEnabled, writeContractAsync, listing],
+    [isConnected, chainId, gaslessEnabled, writeContractAsync, listing, startLoading, stopLoading],
   );
 
   const cancel = useCallback(async () => {
     setError(null);
     setTxHash(null);
     setIsPending(true);
+    startLoading('取消上架提交中');
     try {
       if (!isConnected) throw new Error('请先连接钱包');
       const addressMp = await fetchContractAddress(chainId, 'marketplace');
@@ -209,14 +214,16 @@ export function useItemActions(listing?: { id: bigint; price?: bigint; isERC1155
       setError(e?.message || String(e));
     } finally {
       setIsPending(false);
+      stopLoading();
     }
-  }, [isConnected, chainId, writeContractAsync, listing]);
+  }, [isConnected, chainId, writeContractAsync, listing, startLoading, stopLoading]);
 
   const updatePrice = useCallback(
     async (newPrice: bigint) => {
       setError(null);
       setTxHash(null);
       setIsPending(true);
+      startLoading('改价提交中');
       try {
         if (!isConnected) throw new Error('请先连接钱包');
         const addressMp = await fetchContractAddress(chainId, 'marketplace');
@@ -305,9 +312,10 @@ export function useItemActions(listing?: { id: bigint; price?: bigint; isERC1155
         setError(e?.message || String(e));
       } finally {
         setIsPending(false);
+        stopLoading();
       }
     },
-    [isConnected, chainId, writeContractAsync, listing],
+    [isConnected, chainId, writeContractAsync, listing, startLoading, stopLoading],
   );
 
   return { buy, cancel, updatePrice, isPending, error, txHash } as const;

@@ -55,7 +55,7 @@ export function ListForm() {
       } else {
         await listERC1155({ ...argsCommon, amount: BigInt(amount) });
       }
-      setMsg('提交成功，等待确认');
+      setMsg('提交成功');
     } catch (e: any) {
       setMsg(e?.message || String(e));
     }

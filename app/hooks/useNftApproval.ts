@@ -4,6 +4,7 @@ import { useAccount, useChainId, useReadContract, useWriteContract } from 'wagmi
 import { erc721Abi } from '../lib/abi/erc721';
 import { erc1155Abi } from '../lib/abi/erc1155';
 import { fetchContractAddress } from '../lib/deployments';
+import { useTxLoading } from '../components/tx-loading-provider';
 
 type NftType = 'ERC721' | 'ERC1155';
 
@@ -14,6 +15,7 @@ export function useNftApproval(nftType: NftType, nft: `0x${string}` | undefined)
   const chainId = useChainId();
   const { address: owner } = useAccount();
   const { writeContractAsync } = useWriteContract();
+  const { start: startLoading, stop: stopLoading } = useTxLoading();
   const [txHash, setTxHash] = useState<`0x${string}` | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
@@ -47,6 +49,7 @@ export function useNftApproval(nftType: NftType, nft: `0x${string}` | undefined)
     setError(null);
     setTxHash(null);
     setIsPending(true);
+    startLoading('授权提交中');
     try {
       if (!owner) throw new Error('请先连接钱包');
       if (!operator) throw new Error('缺少 Marketplace 地址');
@@ -70,6 +73,7 @@ export function useNftApproval(nftType: NftType, nft: `0x${string}` | undefined)
       setError(e?.message || String(e));
     } finally {
       setIsPending(false);
+      stopLoading();
     }
   }, [owner, operator, nft, nftType, chainId, writeContractAsync]);
 

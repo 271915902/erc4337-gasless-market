@@ -11,7 +11,7 @@ import {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
 import {ERC165Checker} from "@openzeppelin/contracts/utils/introspection/ERC165Checker.sol";
 
 /**
- * @title Marketplace (Day 5：平台费与版税)
+ * @title Marketplace
  * @notice 支持托管式上架 ERC721 与 ERC1155，提供购买、取消上架与改价功能，
  *         集成 ERC-2981 版税标准和可配置的平台费。
  * @dev 继承 AccessControl 便于后续扩展平台角色；继承 ReentrancyGuard 防止重入；

@@ -5,7 +5,7 @@ import { network } from 'hardhat';
 import { encodeAbiParameters, parseAbiParameters, keccak256 } from 'viem';
 
 /**
- * Day7 - VerifyingPaymaster 合约测试
+ *VerifyingPaymaster 合约测试
  *
  * 覆盖核心能力：
  * 1) 基本部署与方法白名单检查
